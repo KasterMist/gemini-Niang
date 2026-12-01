@@ -1,0 +1,20 @@
+{
+  "version": "0.4.1",
+  "channel": "Antigravity CLI print (not App UI)",
+  "started": "2026-12-01T16:27:49.763Z",
+  "cliExit": 0,
+  "status": "SUCCESS",
+  "replyMatched": true,
+  "modelTurns": 1,
+  "matchedHook": true,
+  "terminationReason": "NO_TOOL_CALL",
+  "hookAt": "2026-12-01T16:27:57.244Z",
+  "productionReactionAt": null,
+  "widgetVisibleAtReaction": null,
+  "noticeInitiallyActive": false,
+  "systemRhythmObserved": false,
+  "samples": 6,
+  "productionRemindersEnabled": false,
+  "preferencesIdenticalToDeployment": false,
+  "completedEventAt": "2026-12-01T16:27:57.241Z"
+}

@@ -107,9 +107,9 @@ test('Windows PowerShell 5 syntax and native preflight', { skip: process.platfor
   const output = execFileSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'desktop/GeminiNiang.ps1', '-CheckOnly'], { encoding: 'utf8', windowsHide: true });
   assert.equal(JSON.parse(output).ok, true);
 });
-test('Windows WPF process loads real assets and reacts to a simulated Stop hook', { skip: process.platform !== 'win32', timeout: 20000 }, async t => {
+for (const completion of [true, false]) test(`Windows WPF handles simulated Stop with completion reminders ${completion ? 'enabled' : 'disabled'}`, { skip: process.platform !== 'win32', timeout: 25000 }, async t => {
   const dir = await temp(t);
-  await atomicJson(path.join(dir, 'preferences.json'), { view: 'bust', action: 'idle', size: 180, followHost: false });
+  await atomicJson(path.join(dir, 'preferences.json'), { view: 'bust', action: 'idle', size: 180, followHost: false, completion, collapsed: true });
   await atomicJson(path.join(dir, 'usage.json'), { ...parseUsage(fixture()), source: 'test-fixture' });
   const child = spawn('powershell.exe', ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', 'desktop/GeminiNiang.ps1', '-StateDir', dir, '-NoRefresh', '-TestMode', '-AutoCloseSeconds', '12'], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
   let errors = ''; child.stderr.on('data', x => errors += x);
@@ -121,7 +121,18 @@ test('Windows WPF process loads real assets and reacts to a simulated Stop hook'
   try {
     const state = await until(s => s.pid === child.pid); assert.equal(state.view, 'bust'); assert.ok(state.handle > 0); assert.equal(state.testMode, true);
     const result = await runNode('antigravity/scripts/stop-hook.mjs', JSON.stringify(hook()), { GEMINI_NIANG_STATE_DIR: dir }); assert.equal(result.code, 0);
-    const completed = await until(s => s.noticeActive); assert.equal(completed.action, 'happy'); assert.equal(completed.bubbleVisible, true);
+    const health = await readJson(path.join(dir, 'hook-health.json')); assert.equal(health.emitted, true);
+    if (completion) {
+      const completed = await until(s => s.noticeActive && s.action === 'happy'); assert.equal(completed.bubbleVisible, true);
+    } else {
+      // Check distinct, fresh snapshots during the six-second notification interval.
+      let last = Date.parse(health.receivedAt);
+      for (let i = 0; i < 2; i++) {
+        const sample = await until(s => Date.parse(s.at) > last);
+        last = Date.parse(sample.at); assert.ok(last - Date.parse(health.receivedAt) < 6000);
+        assert.equal(sample.noticeActive, false); assert.equal(sample.action, 'idle'); assert.equal(sample.bubbleVisible, false);
+      }
+    }
     const widgetError = await readFile(path.join(dir, 'widget-error.txt'), 'utf8').catch(e => { if (e.code === 'ENOENT') return ''; throw e; });
     assert.equal(widgetError, ''); assert.equal(errors, '');
   } finally { if (child.exitCode === null && child.signalCode === null) { const exited = once(child, 'exit'); child.kill(); await exited; } }
