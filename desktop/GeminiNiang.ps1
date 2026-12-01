@@ -1,7 +1,7 @@
 ﻿param(
   [switch]$CheckOnly,[switch]$NoRefresh,[switch]$TestMode,[switch]$ShowInTaskbar,[switch]$SyntheticRhythmTest,
   [string]$StateDir=(Join-Path $env:LOCALAPPDATA 'GeminiNiang\state'),
-  [string]$HostExecutablePath=(Join-Path $env:LOCALAPPDATA 'Programs\antigravity\Antigravity.exe'),
+  [string]$HostExecutablePath,
   [ValidateRange(0,3600)][int]$AutoCloseSeconds=0
 )
 $ErrorActionPreference='Stop'
@@ -9,14 +9,17 @@ if($SyntheticRhythmTest-and !$TestMode){throw 'Synthetic rhythm startup is test-
 $script:root=Split-Path $PSScriptRoot -Parent
 $script:appVersion=([IO.File]::ReadAllText((Join-Path $script:root 'package.json'))|ConvertFrom-Json).version
 $script:stateDir=[IO.Path]::GetFullPath($StateDir)
+. (Join-Path $PSScriptRoot 'host-path.ps1')
+$script:hostConfiguration=Get-GeminiHostConfiguration -ExplicitPath $HostExecutablePath -StateDirectory $script:stateDir
+$HostExecutablePath=$script:hostConfiguration.path
 $script:assetDir=Join-Path $script:root 'assets\characters\gemini\png'
 $script:actions=@('idle','blink','wave','happy','think','sleep')
 $script:views=@('bust','full','side','back')
 . (Join-Path $PSScriptRoot 'native.ps1')
 foreach($view in $script:views){foreach($action in $script:actions){if(!(Test-Path (Join-Path $script:assetDir "$view-$action.png"))){throw "Missing asset: $view-$action"}}}
 foreach($file in @('ui.ps1','widget.xaml','menu-resources.xaml','media.ps1','audio.ps1','audio-import.mjs','music-import.mjs','system-rhythm.ps1','music-audio.cs','music-visual.cs','music-anchor.cs','Host.cs','Host.manifest','assets/press.wav','assets/release.wav')){if(!(Test-Path -LiteralPath (Join-Path $PSScriptRoot $file) -PathType Leaf)){throw "Missing desktop file: $file"}}
-if($CheckOnly){
-  [pscustomobject]@{ok=$true;assets=24;stateDir=$script:stateDir;hostExecutableExists=(Test-Path -LiteralPath $HostExecutablePath);host=[GeminiNiangNative]::FindHost($HostExecutablePath,0)}|ConvertTo-Json -Depth 4
+if($CheckOnly){[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false);
+  [pscustomobject]@{ok=$true;assets=24;stateDir=$script:stateDir;hostExecutablePath=$HostExecutablePath;hostPathSource=$script:hostConfiguration.source;hostExecutableExists=$script:hostConfiguration.exists;host=[GeminiNiangNative]::FindHost($HostExecutablePath,0)}|ConvertTo-Json -Depth 4
   return
 }
 Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase
@@ -143,7 +146,7 @@ $script:timer.Add_Tick({
     $script:avatar.Source=$script:images[($script:prefs.view+'-'+$pose)]
     $script:scale.ScaleX=1;$script:scale.ScaleY=$sy;$script:rotate.Angle=$angle;$script:translate.Y=$y*$script:prefs.size/512
     if(($script:ticks%5)-eq 0){Update-Host;Update-Events;Update-GeminiScenes;Update-Status}
-    if(($script:ticks%20)-eq 0){Write-Json (Join-Path $script:stateDir 'widget-runtime.json') @{version=$script:appVersion;pid=$PID;handle=$script:owner.Handle.ToInt64();dpi=[GeminiNiangNative]::Dpi($script:owner.Handle.ToInt64());perMonitorV2=[GeminiNiangNative]::PerMonitorV2($script:owner.Handle.ToInt64());position=[GeminiNiangNative]::Frame($script:owner.Handle.ToInt64());host=$script:hostHandle;view=$script:prefs.view;action=$action;paused=$script:prefs.paused;autoQuoteEnabled=$script:autoQuoteEnabled;soundOn=$script:soundOn;audioReady=[bool]$script:geminiNiangAudio;musicMode=$script:music.mode;systemRhythmActive=(Test-GeminiSystemRhythm);rhythmSynthetic=[bool]$script:rhythmSynthetic;systemRenderPerMonitorV2=if(Test-GeminiSystemRhythm){$script:systemRhythm.RenderPerMonitorV2}else{$false};rhythmDiagnostics=if($TestMode-and (Test-GeminiSystemRhythm)){Get-GeminiRhythmDiagnostics}else{$null};testMode=[bool]$TestMode;nativeVisible=[GeminiNiangNative]::IsWindowVisible($script:owner.Handle);noticeActive=([DateTime]::UtcNow-lt $script:noticeUntil);bubbleVisible=($script:bubble.Visibility-eq 'Visible');at=[DateTime]::UtcNow.ToString('o')}}
+    if(($script:ticks%20)-eq 0){Write-Json (Join-Path $script:stateDir 'widget-runtime.json') @{version=$script:appVersion;hostPathSource=$script:hostConfiguration.source;testHostExecutablePath=if($TestMode){$HostExecutablePath}else{$null};pid=$PID;handle=$script:owner.Handle.ToInt64();dpi=[GeminiNiangNative]::Dpi($script:owner.Handle.ToInt64());perMonitorV2=[GeminiNiangNative]::PerMonitorV2($script:owner.Handle.ToInt64());position=[GeminiNiangNative]::Frame($script:owner.Handle.ToInt64());host=$script:hostHandle;view=$script:prefs.view;action=$action;paused=$script:prefs.paused;autoQuoteEnabled=$script:autoQuoteEnabled;soundOn=$script:soundOn;audioReady=[bool]$script:geminiNiangAudio;musicMode=$script:music.mode;systemRhythmActive=(Test-GeminiSystemRhythm);rhythmSynthetic=[bool]$script:rhythmSynthetic;systemRenderPerMonitorV2=if(Test-GeminiSystemRhythm){$script:systemRhythm.RenderPerMonitorV2}else{$false};rhythmDiagnostics=if($TestMode-and (Test-GeminiSystemRhythm)){Get-GeminiRhythmDiagnostics}else{$null};testMode=[bool]$TestMode;nativeVisible=[GeminiNiangNative]::IsWindowVisible($script:owner.Handle);noticeActive=([DateTime]::UtcNow-lt $script:noticeUntil);bubbleVisible=($script:bubble.Visibility-eq 'Visible');at=[DateTime]::UtcNow.ToString('o')}}
     if(([DateTime]::UtcNow-$script:lastRefresh).TotalSeconds-ge 120){Start-Refresh}
     if($AutoCloseSeconds-gt 0-and ([DateTime]::UtcNow-$script:started).TotalSeconds-ge $AutoCloseSeconds){$script:window.Close()}
     $script:ticks++

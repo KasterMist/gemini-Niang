@@ -1,0 +1,15 @@
+{
+  "baseline": "55b0e0f",
+  "files": {
+    "desktop/Host.cs": "b14d33f562734382a12fb88d7d1698e41d0c418595ac58b1c00649170e695e34",
+    "desktop/GeminiNiang.ps1": "00d8b4374c967e9561da8bf8bae1708033b9172290b18813c9e562ee1ba584d0",
+    "scripts/Start-GeminiNiang.ps1": "eb9b238a550bf840528530e1b88998d964d69d53c522d2b8f87fd293cd122b07",
+    "scripts/Install-GeminiNiang.ps1": "5207e1812a34da921e3934a02211ca2e90eff4c1ba3e503b3cb834c61f93e398",
+    "scripts/Build-GeminiRelease.ps1": "38ca1d19d6e393860430a194f8a4199eddb2c8beadc8b24f955a898004d0166c",
+    "package.json": "15c02dde6957dc5d669c7dfe9d27fb5c720aaa52a6dfdc70326aaac20214a200",
+    "package-lock.json": "3a1a70afd2a9c93792a134b9d25a0257a1fa66fd5e5c52dffae4441568e6dd65",
+    "antigravity/plugin.json": "038130df6a5a1e36b0ff0e069517ed2f6f6af1d2024a74a611a2ad1cacc8e50e",
+    "antigravity/scripts/mcp.mjs": "e46bb5485a2377ea08e70136b4eb9c907d599442f79af32d9c25b6b1ac7d97b8",
+    "README.md": "53ab7705c348fc5e23db4525c58b9b08d5f7f0ca3e32cbcf11c7d91e7f3b46a7"
+  }
+}

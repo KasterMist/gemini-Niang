@@ -2,7 +2,9 @@
 
 基于 [T7moris/GPT-Niang](https://github.com/T7moris/GPT-Niang) 的非官方社区 Fork。
 
-**当前交付：Gemini 娘 Windows 桌面适配开发版 v0.4.0。** 包含独立桌面挂件、Antigravity 官方 CLI 额度读取、MCP 工具及 Stop 完成事件桥。角色素材沿用 v0.1.1 的半身近景与正面/侧面/背面全身六姿态，详见[形象修订](docs/bust-v011-revision.md)。
+**当前交付：Gemini 娘 Windows 桌面适配开发版 v0.4.1。** 包含独立桌面挂件、Antigravity 官方 CLI 额度读取、MCP 工具及 Stop 完成事件桥。角色素材沿用 v0.1.1 的半身近景与正面/侧面/背面全身六姿态，详见[形象修订](docs/bust-v011-revision.md)。
+
+> v0.4.1 补齐自定义 Antigravity 安装路径的持久化、原生入口传递与临时覆盖，并修复含中文路径的预检 JSON 输出。隔离宿主窗口的最小化、2×2 加载、隐藏、恢复、关闭已覆盖；这不是实际双屏或实鼠标抛掷验收。见 [v0.4.1 验证记录](docs/v041/validation.md) 和 [当前剩余事项](docs/remaining-tasks.md)。
 
 > v0.4.0 补齐默认关闭、需确认开启的系统播放监听与上游摆锤/灯光效果，增加独立 WinExe 宿主与实际 Per-Monitor V2 验证。61 项本地测试通过；真实菜单、右键、形象选择、普通拖动和位置恢复已验证。本轮按用户要求不启用真实监听；物理双屏受单屏环境限制。详见 [本轮验收](docs/ui-v040/validation.md)。旧 `安装GPT娘.cmd` 仍是 Codex 安装器，新入口为 `安装Gemini娘.cmd`。
 
@@ -66,6 +68,18 @@
 ```
 
 `停用Gemini娘.cmd` 请求退出挂件并移除 `gemini-niang` 插件，保留偏好。默认状态目录 `%LOCALAPPDATA%\GeminiNiang\state`，与 GPT 娘隔离。更换已有配置前会备份；恢复说明见[适配验收](docs/antigravity-validation.md)。
+
+### Antigravity 不在默认安装目录
+
+安装时增加 `-HostExecutablePath 'D:\Apps\Antigravity\Antigravity.exe'`，例如：
+
+```powershell
+.\scripts\Install-GeminiNiang.ps1 -AgyPath "$env:LOCALAPPDATA\GeminiNiang\bin\agy.exe" -HostExecutablePath 'D:\Apps\Antigravity\Antigravity.exe' -RegisterPlugin -StartWidget
+```
+
+路径需要换成实际存在的文件。它是 **Antigravity 桌面程序**路径，不是 `agy.exe` CLI 路径；安装器先校验，修改前备份，其他配置键保留。后续启动读取本机 `config.json` 中的 `hostExecutablePath`；不传该参数重装也保留已有选择。
+
+仅临时覆盖：`.\scripts\Start-GeminiNiang.ps1 -HostExecutablePath 'D:\Apps\Antigravity\Antigravity.exe'`，不会改已保存路径。优先级为显式参数 → 本机配置 → 默认位置。相对路径或其他程序名会报错；配置的文件被移动后不会擅自跟随别处同名进程。`desktop\GeminiNiang.ps1 -CheckOnly` 会显示所用来源、路径与文件是否存在；生产 runtime 诊断不写完整自定义路径。
 
 额度仅调用 `agy -p "/usage" --output-format json`；不创建模型任务，不读取/保存登录令牌或聊天正文。失败与过期显示不可用，不沿用旧余额；1970重置时间视为未知。完成通知仅在 `model_stop` 或当前客户端的 `NO_TOOL_CALL`，且 `fullyIdle=true` 时触发，非逐次模型调用提醒。远程机器/云端运行的 hook 不会自动通知本地桌面。
 

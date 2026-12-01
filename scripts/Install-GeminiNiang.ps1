@@ -1,10 +1,15 @@
 ﻿param(
-  [string]$AgyPath,
+  [string]$AgyPath,[string]$HostExecutablePath,
   [string]$StateDir=(Join-Path $env:LOCALAPPDATA 'GeminiNiang\state'),
   [switch]$CheckOnly,[switch]$DownloadCli,[switch]$RegisterPlugin,[switch]$StartWidget,[switch]$ManualCopyFallback
 )
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
+. (Join-Path $root 'desktop/host-path.ps1')
+if($HostExecutablePath){
+  $chosenHost=Get-GeminiHostConfiguration -ExplicitPath $HostExecutablePath
+  if(!$chosenHost.exists){throw 'Specified Antigravity.exe does not exist; no configuration was changed.'}
+}
 $node=Get-Command node.exe -ErrorAction SilentlyContinue
 if(!$node){throw 'Node.js 20+ is required.'}
 if([int]((& $node.Source --version).TrimStart('v').Split('.')[0])-lt 20){throw 'Node.js 20+ is required.'}
@@ -35,7 +40,7 @@ $version=(& $AgyPath --version|Out-String).Trim();if($LASTEXITCODE-ne 0){throw '
 $parsed=$null;if(![Version]::TryParse(($version -replace '^v',''),[ref]$parsed)-or $parsed-lt [Version]'1.1.11'){throw 'CLI 1.1.11+ required for read-only /usage'}
 & $AgyPath plugin validate --strict (Join-Path $root 'antigravity')
 if($LASTEXITCODE-ne 0){throw 'Official Antigravity plugin validation failed'}
-if($CheckOnly){@{ok=$true;cli=$AgyPath;version=$version;registerPlugin=[bool]$RegisterPlugin}|ConvertTo-Json;return}
+if($CheckOnly){[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false);@{ok=$true;cli=$AgyPath;version=$version;registerPlugin=[bool]$RegisterPlugin;hostExecutablePath=if($chosenHost){$chosenHost.path}else{$null}}|ConvertTo-Json;return}
 $StateDir=[IO.Path]::GetFullPath($StateDir);$null=New-Item -ItemType Directory -Path $StateDir -Force
 $file=Join-Path $StateDir 'config.json';$backup=$null;$config=@{}
 if(Test-Path -LiteralPath $file){
@@ -43,7 +48,8 @@ if(Test-Path -LiteralPath $file){
   foreach($property in $original.PSObject.Properties){$config[$property.Name]=$property.Value}
   $backup=$file+'.'+[DateTime]::UtcNow.ToString('yyyyMMddHHmmssfff')+'.bak';Copy-Item -LiteralPath $file -Destination $backup
 }
-$config.agyPath=$AgyPath;$config.nodePath=$node.Source;$config.version='0.4.0'
+$config.agyPath=$AgyPath;$config.nodePath=$node.Source;$config.version=([IO.File]::ReadAllText((Join-Path $root 'package.json'))|ConvertFrom-Json).version
+if($chosenHost){$config.hostExecutablePath=$chosenHost.path}
 try{
   $temp=$file+'.'+[Guid]::NewGuid().ToString('N')+'.tmp'
   [IO.File]::WriteAllText($temp,($config|ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))

@@ -34,6 +34,7 @@ foreach($line in (Git-Text ('-c core.quotepath=false ls-tree -r '+$commit)).Spli
   $tree[$name]=$blob
 }
 $required=@('LICENSE','README.md','package.json','antigravity/plugin.json','desktop/Host.cs','desktop/Host.manifest','desktop/GeminiNiang.ps1','desktop/system-rhythm.ps1','desktop/music-audio.cs','desktop/music-visual.cs','desktop/music-anchor.cs','desktop/assets/press.wav','desktop/assets/release.wav','scripts/Build-DesktopHost.ps1','scripts/Start-GeminiNiang.ps1','scripts/Install-GeminiNiang.ps1','scripts/Stop-GeminiNiang.ps1','scripts/Preview-Rhythm.ps1','安装Gemini娘.cmd','打开Gemini娘.cmd','停用Gemini娘.cmd','预览摆锤（不监听）.cmd')
+if([Version]$package.version-ge [Version]'0.4.1'){$required+='desktop/host-path.ps1'}
 foreach($view in @('bust','full','side','back')){foreach($action in @('idle','blink','wave','happy','think','sleep')){$required+='assets/characters/gemini/png/'+$view+'-'+$action+'.png'}}
 foreach($name in $required){if(!$tree.ContainsKey($name)){throw "Required Gemini file missing: $name"}}
 $OutputDirectory=[IO.Path]::GetFullPath($OutputDirectory);$null=[IO.Directory]::CreateDirectory($OutputDirectory)
