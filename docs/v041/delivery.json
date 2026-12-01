@@ -1,0 +1,55 @@
+{
+  "date": "2026-12-01",
+  "sourceCommit": "5449a79c5480d7e33076620998a96350116b8710",
+  "version": "0.4.1",
+  "archive": {
+    "path": "D:/Project/gemini-Niang-release-v0.4.1/gemini-niang-v0.4.1-windows-source.zip",
+    "bytes": 51732149,
+    "sha256": "E68B35572FDC5EFE018182B2DF709FA9CDA4D7722554394EEE3582ACACB79DB9",
+    "files": 432
+  },
+  "tests": {
+    "command": "npm test",
+    "passed": 68,
+    "failed": 0,
+    "exitCode": 0
+  },
+  "deployment": {
+    "version": "0.4.1",
+    "testMode": false,
+    "hostPathSource": "config",
+    "perMonitorV2": true,
+    "dpi": 144,
+    "systemRhythmActive": false,
+    "rhythmSynthetic": false,
+    "musicMode": "stopped",
+    "nativeVisible": false,
+    "fullPrivateHostPathAbsent": true,
+    "pluginFilesVerified": 11,
+    "pluginEnabled": true,
+    "usedLocalDirectoryFallback": true,
+    "preferences": {
+      "preferences.json": {
+        "sha256": "32869448377605D00375AF05D355DBDA57EFB0ED9C868486A37DFCE8FCD3DEE3",
+        "unchanged": true
+      },
+      "audio-preferences.json": {
+        "present": false
+      }
+    }
+  },
+  "ci": {
+    "url": "https://github.com/KasterMist/gemini-Niang/actions/runs/46670347927",
+    "status": "completed",
+    "conclusion": "success",
+    "windows": "success",
+    "linux": "success",
+    "artifact": "gemini-windows-source"
+  },
+  "limits": {
+    "realAudioCaptureActivated": false,
+    "realMouseThrowPassed": false,
+    "physicalDualDisplayTested": false,
+    "realModelMessageSent": false
+  }
+}

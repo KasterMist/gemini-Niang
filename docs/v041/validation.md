@@ -24,6 +24,16 @@
 
 最终提交后的包、CI 与本机部署结果独立记录于同目录的 delivery.json，不将未完成步骤提前写成成功。
 
+## 最终提交、部署与交付
+
+- 功能提交：`5449a79c5480d7e33076620998a96350116b8710`；提交后再次执行全量测试，68/68、退出0。此时发布回归实际打包/解压的是 v0.4.1，不是上一版 HEAD。
+- 本机 `Install-GeminiNiang.ps1 -HostExecutablePath <本机实际Antigravity.exe> -RegisterPlugin -ManualCopyFallback -StartWidget` 最终退出0。官方 CLI 1.5.18 严格校验通过，但安装阶段再次因目标目录被进程占用而 rename 失败；采用项目已有、显式启用的 local-directory fallback 后启用成功。原始输出仅保留在本机 `.test-state/v041-install-output.txt`，不发布带个人目录的日志。
+- 正式 plugin list 显示 `gemini-niang (enabled, 0.4.1)`；11个插件文件与当前源码逐一 SHA256 一致。安装器保留原 config 和 plugin-backup 时间戳副本；个人 preferences 字节不变，未增加音频偏好。
+- 原生 GUI 进程 v0.4.1、非 TestMode、hostPathSource=config、PerMonitorV2=true、DPI144、系统律动关闭、合成律动关闭、本地音乐停止。当前宿主无可跟随的可见窗口，挂件按跟随模式隐藏；没有为了截图打开用户聊天。生产 runtime 的测试路径字段为空。
+- [Gemini CI](https://github.com/KasterMist/gemini-Niang/actions/runs/46670347927) 中 Windows/Linux job 均成功；CI 的最终整体状态与产物信息见 delivery.json。上游 macOS 流程不在该结论内。
+- 源码 ZIP：`D:\Project\gemini-Niang-release-v0.4.1\gemini-niang-v0.4.1-windows-source.zip`，51,732,149字节、432个文件。SHA256：`E68B35572FDC5EFE018182B2DF709FA9CDA4D7722554394EEE3582ACACB79DB9`。同目录校验文件、逐文件 manifest 和最终 ZIP 已重新读取核对；包含新的路径模块与回归源码。
+- 已打开的 Antigravity 聊天可能仍持有上一版 MCP 进程；需要重新加载或新建聊天才加载更新。没有把插件文件已复制等同于本轮真实模型对话联调成功。
+
 ## 新增测试覆盖与证据界限
 
 - 路径选择：显式覆盖/配置/默认、损坏旧 JSON 的临时覆盖、相对路径/驱动器相对路径/错误程序名/非字符串/空值拒绝、文件移动后不误跟随。
