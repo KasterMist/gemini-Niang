@@ -5,6 +5,7 @@
 . (Join-Path $PSScriptRoot 'quote-editor.ps1')
 . (Join-Path $PSScriptRoot 'placement.ps1')
 . (Join-Path $PSScriptRoot 'media.ps1')
+. (Join-Path $PSScriptRoot 'characters.ps1')
 function Save-Preferences {Write-Json (Join-Path $script:stateDir 'preferences.json') $script:prefs}
 function Set-GeminiPressFeedback([bool]$Down,[switch]$Reset) {
   if(!$script:pressScale){return}
@@ -46,6 +47,35 @@ function Add-GeminiDivider {
   $item=[Windows.Controls.Separator]::new();$item.Margin='20,8';$item.Background=[Windows.Media.BrushConverter]::new().ConvertFromString('#EEE5F6')
   $script:menu.Items.Add($item)|Out-Null
 }
+function Sync-GeminiCharacterMenus {
+  $ellen=$script:prefs.character-eq 'ellen'
+  $profile=if($ellen){'ellen'}else{'gemini'}
+  foreach($item in $script:characterMenu.Items){$item.IsChecked=$item.Uid-eq $profile}
+  if($script:menuCharacterProfile-ne $profile){
+    $script:menuCharacterProfile=$profile
+    $script:shapeMenu.Items.Clear();$script:actionMenu.Items.Clear()
+    $views=if($ellen){[ordered]@{bust='半身近景';full='成熟全身立绘';chibi='Q 版全身'}}else{[ordered]@{bust='半身近景';full='正面全身';side='侧面全身';back='背面全身'}}
+    foreach($key in $views.Keys){
+      $item=Add-GeminiItem $script:shapeMenu $views[$key] {
+        Stop-GeminiSystemRhythm
+        if($script:prefs.character-eq 'ellen'){$script:prefs.ellenView=$this.Uid}else{$script:prefs.view=$this.Uid}
+        $bitmap=Get-GeminiCharacterBitmap 'idle';if($bitmap){$script:avatar.Source=$bitmap}
+        Save-Preferences;Sync-GeminiCharacterMenus
+      };$item.Uid=$key;$item.IsCheckable=$true
+    }
+    $actions=if($ellen){[ordered]@{idle='待机';wave='轻摇';happy='轻跳';think='歪头';sleep='困倦'}}else{[ordered]@{idle='待机';blink='眨眼';wave='招手';happy='开心';think='思考';sleep='困倦'}}
+    foreach($key in $actions.Keys){
+      $item=Add-GeminiItem $script:actionMenu $actions[$key] {
+        if($script:prefs.character-eq 'ellen'){$script:prefs.ellenAction=$this.Uid}else{$script:prefs.action=$this.Uid}
+        $script:clock=0;Save-Preferences;Sync-GeminiCharacterMenus
+      };$item.Uid=$key;$item.IsCheckable=$true
+    }
+  }
+  $view=Get-GeminiCharacterView;$action=Get-GeminiCharacterAction
+  foreach($item in $script:shapeMenu.Items){$item.IsChecked=$item.Uid-eq $view}
+  foreach($item in $script:actionMenu.Items){$item.IsChecked=$item.Uid-eq $action}
+  if(!$ellen){$script:actionMenu.Items[1].Header=if($view-eq 'back'){'耳朵轻动'}else{'眨眼'}}
+}
 function Show-GeminiQuote([switch]$Automatic) {
   $script:currentQuote=Get-WidgetQuote $script:stateDir
   $script:bubbleMode='quote'
@@ -84,12 +114,19 @@ function Initialize-GeminiUi {
   $null=Add-GeminiItem $script:menu '刷新额度' {$script:bubbleMode='quota';Set-GeminiBubble $true;Start-Refresh;Update-Status}
   $null=Add-GeminiItem $script:menu '换一句台词' {Show-GeminiQuote}
   Add-GeminiDivider
-  $shape=Add-GeminiItem $script:menu '更换形象' $null
-  foreach($pair in @(@('bust','半身近景'),@('full','正面全身'),@('side','侧面全身'),@('back','背面全身'))){$item=Add-GeminiItem $shape $pair[1] {Stop-GeminiSystemRhythm;$script:prefs.view=$this.Uid;Save-Preferences};$item.Uid=$pair[0];$item.IsCheckable=$true}
-  $script:shapeMenu=$shape
+  $script:characterMenu=Add-GeminiItem $script:menu '切换角色' $null
+  foreach($pair in @(@('gemini','Gemini 娘'),@('ellen','爱莲 · 绝区零'))){
+    $item=Add-GeminiItem $script:characterMenu $pair[1] {
+      Stop-GeminiSystemRhythm;$script:prefs.character=$this.Uid
+      if(!$script:prefs.ellenView){$script:prefs.ellenView='bust'};if(!$script:prefs.ellenAction){$script:prefs.ellenAction='idle'}
+      $script:clock=0;$bitmap=Get-GeminiCharacterBitmap 'idle';if($bitmap){$script:avatar.Source=$bitmap}
+      Save-Preferences;Sync-GeminiCharacterMenus
+    };$item.Uid=$pair[0];$item.IsCheckable=$true
+  }
+  $script:shapeMenu=Add-GeminiItem $script:menu '更换形象' $null
   $script:actionMenu=Add-GeminiItem $script:menu '动作选择' $null
-  $labels=@('待机','眨眼','招手','开心','思考','困倦')
-  for($i=0;$i-lt 6;$i++){$item=Add-GeminiItem $script:actionMenu $labels[$i] {$script:prefs.action=$this.Uid;$script:clock=0;Save-Preferences};$item.Uid=$script:actions[$i];$item.IsCheckable=$true}
+  $script:menuCharacterProfile=$null
+  Sync-GeminiCharacterMenus
   $appearance=Add-GeminiItem $script:menu '外观设置' $null
   foreach($size in @(180,240,300)){$label=switch($size){180{'小 · 75%'}240{'标准 · 100%'}300{'大 · 125%'}};$item=Add-GeminiItem $appearance $label {$script:prefs.size=[int]$this.Uid;Set-GeminiSize;Save-Preferences};$item.Uid=[string]$size;$item.IsCheckable=$true}
   $script:sizeMenu=$appearance
@@ -133,9 +170,7 @@ function Initialize-GeminiUi {
 }
 function Sync-GeminiMenu {
   $script:menuBubble.Header=if($script:bubble.Visibility-eq 'Visible'){'收起额度气泡'}else{'查看额度'}
-  foreach($item in $script:shapeMenu.Items){$item.IsChecked=$item.Uid-eq $script:prefs.view}
-  foreach($item in $script:actionMenu.Items){$item.IsChecked=$item.Uid-eq $script:prefs.action}
-  $script:actionMenu.Items[1].Header=if($script:prefs.view-eq 'back'){'耳朵轻动'}else{'眨眼'}
+  Sync-GeminiCharacterMenus
   foreach($item in $script:sizeMenu.Items){if($item.Uid){$item.IsChecked=[int]$item.Uid-eq $script:prefs.size}}
   $script:pauseItem.IsChecked=$script:prefs.paused;$script:followItem.IsChecked=$script:prefs.followHost;$script:completionItem.IsChecked=$script:prefs.completion
   $script:soundItem.IsChecked=$script:soundOn

@@ -2,7 +2,9 @@
 
 基于 [T7moris/GPT-Niang](https://github.com/T7moris/GPT-Niang) 的非官方社区 Fork。
 
-**当前交付：Gemini 娘 Windows 桌面适配开发版 v0.4.1。** 包含独立桌面挂件、Antigravity 官方 CLI 额度读取、MCP 工具及 Stop 完成事件桥。角色素材沿用 v0.1.1 的半身近景与正面/侧面/背面全身六姿态，详见[形象修订](docs/bust-v011-revision.md)。
+**当前交付：Gemini 娘 Windows 桌面适配开发版 v0.5.0。** 包含独立桌面挂件、Antigravity 官方 CLI 额度读取、MCP 工具及 Stop 完成事件桥。原 Gemini 娘保留半身近景与正面/侧面/背面全身六姿态，详见[形象修订](docs/bust-v011-revision.md)。
+
+> v0.5.0 新增绝区零爱莲的非官方角色套装：右键 → **切换角色 → 爱莲 · 绝区零**，再用 **更换形象** 选半身、成熟全身立绘、Q 版全身。两名角色各自记住形态和动作，重启恢复。爱莲当前为透明立绘叠加待机、轻摇、轻跳、歪头和困倦的整体动作，不是逐帧表情或分层骨骼动画。[素材与说明](assets/characters/ellen/NOTICE.md)
 
 > v0.4.1 补齐自定义 Antigravity 安装路径的持久化、原生入口传递与临时覆盖，并修复含中文路径的预检 JSON 输出。隔离宿主窗口的最小化、2×2 加载、隐藏、恢复、关闭已覆盖；这不是实际双屏或实鼠标抛掷验收。见 [v0.4.1 验证记录](docs/v041/validation.md) 和 [当前剩余事项](docs/remaining-tasks.md)。
 

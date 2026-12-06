@@ -63,6 +63,27 @@ try {
   Click-Item $script:shapeMenu.Items[3];Sync-GeminiMenu
   Assert-Ui ($script:actionMenu.Items[1].Header-eq '耳朵轻动') 'back action accurately labeled'
   Assert-Ui $script:shapeMenu.Items[3].IsChecked 'selected shape checkmark'
+  $script:images=@{'back-idle'=$image}
+  $script:ellenImages=@{}
+  foreach($view in @('bust','full','chibi')){
+    $script:ellenImages[$view]=[Windows.Media.Imaging.BitmapImage]::new([Uri](Join-Path $script:root "assets/characters/ellen/png/$view.png"))
+  }
+  Click-Item $script:characterMenu.Items[1]
+  Assert-Ui ($script:characterMenu.Items[1].IsChecked -and $script:shapeMenu.Items.Count-eq 3) 'Ellen is selectable with 3 forms'
+  foreach($i in 0..2){
+    $item=$script:shapeMenu.Items[$i];Click-Item $item
+    Assert-Ui ($item.IsChecked -and [object]::ReferenceEquals($script:avatar.Source,$script:ellenImages[$item.Uid])) "real Ellen bitmap selected: $($item.Uid)"
+  }
+  Assert-Ui ($script:actionMenu.Items.Count-eq 5 -and !($script:actionMenu.Items.Uid-contains 'blink')) 'single-pose Ellen does not promise a blink'
+  Click-Item $script:actionMenu.Items[2]
+  $savedCharacter=Read-Json (Join-Path $StateDir 'preferences.json')
+  Assert-Ui ($savedCharacter.character-eq 'ellen' -and $savedCharacter.ellenView-eq 'chibi' -and $savedCharacter.ellenAction-eq 'happy' -and $savedCharacter.view-eq 'back') 'role and independent form/action preferences persist'
+  Click-Item $script:characterMenu.Items[0]
+  Assert-Ui ($script:shapeMenu.Items.Count-eq 4 -and $script:shapeMenu.Items[3].IsChecked -and $script:actionMenu.Items[1].Header-eq '耳朵轻动') 'switch back restores existing Gemini shapes and actions'
+  Initialize-GeminiCharacterPreferences $savedCharacter
+  Sync-GeminiCharacterMenus
+  Assert-Ui ($script:shapeMenu.Items[2].IsChecked -and $script:actionMenu.Items[2].IsChecked) 'saved Ellen form/action restore on initialization'
+  Click-Item $script:characterMenu.Items[0]
   Click-Item $script:sizeMenu.Items[2]
   Assert-Ui ($script:window.Width-gt 540) 'appearance scale changes whole composition'
   $script:completionItem.IsChecked=$false;Click-Item $script:completionItem

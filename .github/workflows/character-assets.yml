@@ -1,9 +1,9 @@
 name: Gemini character assets
 on:
   push:
-    paths: ['assets/characters/gemini/**', 'antigravity/**', 'desktop/**', 'preview/**', 'scripts/**', 'tests/**', 'package*.json', '.github/workflows/character-assets.yml']
+    paths: ['assets/characters/**', 'antigravity/**', 'desktop/**', 'preview/**', 'scripts/**', 'tests/**', 'package*.json', '.github/workflows/character-assets.yml']
   pull_request:
-    paths: ['assets/characters/gemini/**', 'antigravity/**', 'desktop/**', 'preview/**', 'scripts/**', 'tests/**', 'package*.json', '.github/workflows/character-assets.yml']
+    paths: ['assets/characters/**', 'antigravity/**', 'desktop/**', 'preview/**', 'scripts/**', 'tests/**', 'package*.json', '.github/workflows/character-assets.yml']
 permissions:
   contents: read
 jobs:

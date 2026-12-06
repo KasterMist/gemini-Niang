@@ -13,13 +13,17 @@ $script:stateDir=[IO.Path]::GetFullPath($StateDir)
 $script:hostConfiguration=Get-GeminiHostConfiguration -ExplicitPath $HostExecutablePath -StateDirectory $script:stateDir
 $HostExecutablePath=$script:hostConfiguration.path
 $script:assetDir=Join-Path $script:root 'assets\characters\gemini\png'
+$script:ellenAssetDir=Join-Path $script:root 'assets\characters\ellen\png'
+$script:ellenViews=@('bust','full','chibi')
 $script:actions=@('idle','blink','wave','happy','think','sleep')
 $script:views=@('bust','full','side','back')
 . (Join-Path $PSScriptRoot 'native.ps1')
+. (Join-Path $PSScriptRoot 'characters.ps1')
 foreach($view in $script:views){foreach($action in $script:actions){if(!(Test-Path (Join-Path $script:assetDir "$view-$action.png"))){throw "Missing asset: $view-$action"}}}
+foreach($view in $script:ellenViews){if(![IO.File]::Exists((Join-Path $script:ellenAssetDir "$view.png"))){throw "Missing Ellen asset: $view"}}
 foreach($file in @('ui.ps1','widget.xaml','menu-resources.xaml','media.ps1','audio.ps1','audio-import.mjs','music-import.mjs','system-rhythm.ps1','music-audio.cs','music-visual.cs','music-anchor.cs','Host.cs','Host.manifest','assets/press.wav','assets/release.wav')){if(!(Test-Path -LiteralPath (Join-Path $PSScriptRoot $file) -PathType Leaf)){throw "Missing desktop file: $file"}}
 if($CheckOnly){[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false);
-  [pscustomobject]@{ok=$true;assets=24;stateDir=$script:stateDir;hostExecutablePath=$HostExecutablePath;hostPathSource=$script:hostConfiguration.source;hostExecutableExists=$script:hostConfiguration.exists;host=[GeminiNiangNative]::FindHost($HostExecutablePath,0)}|ConvertTo-Json -Depth 4
+  [pscustomobject]@{ok=$true;assets=27;characters=@('gemini','ellen');stateDir=$script:stateDir;hostExecutablePath=$HostExecutablePath;hostPathSource=$script:hostConfiguration.source;hostExecutableExists=$script:hostConfiguration.exists;host=[GeminiNiangNative]::FindHost($HostExecutablePath,0)}|ConvertTo-Json -Depth 4
   return
 }
 Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase
@@ -32,6 +36,7 @@ function Write-Json($file,$value){
 }
 $script:prefs=@{view='bust';action='idle';size=240;followHost=$true;paused=$false;right=16;bottom=16;group=0;completion=$true;collapsed=$false;autoQuoteEnabled=$false;autoQuoteIntervalSeconds=300;soundOn=$false;soundVolume=.35;musicVolume=.35}
 $saved=Read-Json (Join-Path $script:stateDir 'preferences.json')
+Initialize-GeminiCharacterPreferences $saved
 if($saved){
   if($saved.view-in $script:views){$script:prefs.view=$saved.view}
   if($saved.action-in $script:actions){$script:prefs.action=$saved.action}
@@ -52,11 +57,17 @@ try{$owned=$script:mutex.WaitOne(0)}catch [Threading.AbandonedMutexException]{$o
 if(!$owned){$script:mutex.Dispose();return}
 Remove-Item -LiteralPath (Join-Path $script:stateDir 'stop.flag') -ErrorAction SilentlyContinue
 $script:images=@{}
+function Read-GeminiBitmap([string]$File) {
+  $bitmap=[Windows.Media.Imaging.BitmapImage]::new();$bitmap.BeginInit();$bitmap.CacheOption='OnLoad';$bitmap.UriSource=[Uri]$File;$bitmap.EndInit();$bitmap.Freeze();return $bitmap
+}
 foreach($view in $script:views){foreach($action in $script:actions){
-  $bitmap=[Windows.Media.Imaging.BitmapImage]::new();$bitmap.BeginInit();$bitmap.CacheOption='OnLoad';$bitmap.UriSource=[Uri](Join-Path $script:assetDir "$view-$action.png");$bitmap.EndInit();$bitmap.Freeze();$script:images["$view-$action"]=$bitmap
+  $script:images["$view-$action"]=Read-GeminiBitmap (Join-Path $script:assetDir "$view-$action.png")
 }}
+$script:ellenImages=@{}
+foreach($view in $script:ellenViews){$script:ellenImages[$view]=Read-GeminiBitmap (Join-Path $script:ellenAssetDir "$view.png")}
 . (Join-Path $PSScriptRoot 'ui.ps1')
 Initialize-GeminiUi
+$script:avatar.Source=Get-GeminiCharacterBitmap 'idle'
 $script:owner=[Windows.Interop.WindowInteropHelper]::new($script:window)
 $script:hostHandle=0L;$script:clock=0.0;$script:refreshProcess=$null;$script:lastRefresh=[DateTime]::MinValue;$script:noticeUntil=[DateTime]::MinValue;$script:started=[DateTime]::UtcNow
 $script:seen=[Collections.Generic.HashSet[string]]::new();$script:seenQueue=[Collections.Generic.Queue[string]]::new()
@@ -147,7 +158,7 @@ $script:timer.Add_Tick({
     if(Test-Path -LiteralPath (Join-Path $script:stateDir 'stop.flag')){$script:window.Close();return}
     if(!$script:prefs.paused){$script:clock+=.1}
     $t=$script:clock%4;$phase=$t*[Math]::PI/2
-    $action=if([DateTime]::UtcNow-lt $script:noticeUntil){'happy'}else{$script:prefs.action}
+    $action=if([DateTime]::UtcNow-lt $script:noticeUntil){'happy'}else{Get-GeminiCharacterAction}
     $pose=$action;$angle=0.0;$y=0.0;$sy=1.0
     switch($action){
       'idle'{if($t-ge 2.7-and $t-lt 2.9){$pose='blink'};$y=-2*(1-[Math]::Cos($phase));$sy=1+.005*[Math]::Sin($phase)}
@@ -163,10 +174,10 @@ $script:timer.Add_Tick({
       $musicMotion=Get-GeminiMusicMotion (Get-GeminiMusicLevel $script:music.player.Position.TotalSeconds)
       $y+=$musicMotion.y;$sy*=$musicMotion.scale;$angle+=$musicMotion.angle
     }
-    $script:avatar.Source=$script:images[($script:prefs.view+'-'+$pose)]
+    $script:avatar.Source=Get-GeminiCharacterBitmap $pose
     $script:scale.ScaleX=1;$script:scale.ScaleY=$sy;$script:rotate.Angle=$angle;$script:translate.Y=$y*$script:prefs.size/512
     if(($script:ticks%5)-eq 0){Update-Host;Update-Events;Update-GeminiScenes;Update-Status}
-    if(($script:ticks%20)-eq 0){Write-Json (Join-Path $script:stateDir 'widget-runtime.json') @{version=$script:appVersion;hostPathSource=$script:hostConfiguration.source;testHostExecutablePath=if($TestMode){$HostExecutablePath}else{$null};pid=$PID;handle=$script:owner.Handle.ToInt64();dpi=[GeminiNiangNative]::Dpi($script:owner.Handle.ToInt64());perMonitorV2=[GeminiNiangNative]::PerMonitorV2($script:owner.Handle.ToInt64());position=[GeminiNiangNative]::Frame($script:owner.Handle.ToInt64());host=$script:hostHandle;view=$script:prefs.view;action=$action;paused=$script:prefs.paused;autoQuoteEnabled=$script:autoQuoteEnabled;soundOn=$script:soundOn;audioReady=[bool]$script:geminiNiangAudio;musicMode=$script:music.mode;systemRhythmActive=(Test-GeminiSystemRhythm);rhythmSynthetic=[bool]$script:rhythmSynthetic;systemRenderPerMonitorV2=if(Test-GeminiSystemRhythm){$script:systemRhythm.RenderPerMonitorV2}else{$false};rhythmDiagnostics=if($TestMode-and (Test-GeminiSystemRhythm)){Get-GeminiRhythmDiagnostics}else{$null};testMode=[bool]$TestMode;nativeVisible=[GeminiNiangNative]::IsWindowVisible($script:owner.Handle);noticeActive=([DateTime]::UtcNow-lt $script:noticeUntil);bubbleVisible=($script:bubble.Visibility-eq 'Visible');at=[DateTime]::UtcNow.ToString('o')}}
+    if(($script:ticks%20)-eq 0){Write-Json (Join-Path $script:stateDir 'widget-runtime.json') @{version=$script:appVersion;hostPathSource=$script:hostConfiguration.source;testHostExecutablePath=if($TestMode){$HostExecutablePath}else{$null};pid=$PID;handle=$script:owner.Handle.ToInt64();dpi=[GeminiNiangNative]::Dpi($script:owner.Handle.ToInt64());perMonitorV2=[GeminiNiangNative]::PerMonitorV2($script:owner.Handle.ToInt64());position=[GeminiNiangNative]::Frame($script:owner.Handle.ToInt64());host=$script:hostHandle;character=$script:prefs.character;view=(Get-GeminiCharacterView);action=$action;paused=$script:prefs.paused;autoQuoteEnabled=$script:autoQuoteEnabled;soundOn=$script:soundOn;audioReady=[bool]$script:geminiNiangAudio;musicMode=$script:music.mode;systemRhythmActive=(Test-GeminiSystemRhythm);rhythmSynthetic=[bool]$script:rhythmSynthetic;systemRenderPerMonitorV2=if(Test-GeminiSystemRhythm){$script:systemRhythm.RenderPerMonitorV2}else{$false};rhythmDiagnostics=if($TestMode-and (Test-GeminiSystemRhythm)){Get-GeminiRhythmDiagnostics}else{$null};testMode=[bool]$TestMode;nativeVisible=[GeminiNiangNative]::IsWindowVisible($script:owner.Handle);noticeActive=([DateTime]::UtcNow-lt $script:noticeUntil);bubbleVisible=($script:bubble.Visibility-eq 'Visible');at=[DateTime]::UtcNow.ToString('o')}}
     if(([DateTime]::UtcNow-$script:lastRefresh).TotalSeconds-ge 120){Start-Refresh}
     if($AutoCloseSeconds-gt 0-and ([DateTime]::UtcNow-$script:started).TotalSeconds-ge $AutoCloseSeconds){$script:window.Close()}
     $script:ticks++
