@@ -16,3 +16,10 @@
 3. **App 气泡**：在 Antigravity 可见时，临时开启 Gemini 娘菜单「回答结束提醒」，在无项目新聊天发一条短测试消息。回复后检查角色是否切到开心、气泡是否显示「任务已完成」，随后恢复原提醒设置。不要把 CLI 实测、隔离 fixture 或肉眼未见的事件落盘报告成 App 气泡通过。
 
 真实系统音频采集按用户已有要求不测试。
+
+## 本机 Antigravity App 安装复核
+
+- Antigravity App 2.38.0.0，官方 CLI 1.5.21。运行 `scripts/Install-GeminiNiang.ps1 -AgyPath <本机CLI> -HostExecutablePath <本机App> -RegisterPlugin -ManualCopyFallback -StartWidget`，退出 0。
+- 官方 strict 校验通过。直接安装因原插件目录占用而不能重命名；安装器备份后使用现有的本地插件目录回退，再用官方 CLI 启用。官方列表确认 `gemini-niang (enabled, 0.4.1)`、1 个 MCP 服务与 1 个 Stop hook；11 个已安装文件的 SHA256 与源码一致。
+- 还原本机 App 窗口后，正式挂件的运行快照确认已附着该窗口并可见，非 TestMode，系统律动关闭。该观察证明窗口跟随，不代表 App 的真实完成气泡已经通过。
+- 偏好文件 SHA256 更新前后相同，回答结束提醒仍关闭；这次未发送模型消息。未改 Codex、计划任务或开机自启。回退时可使用安装器保留的 config.json 时间戳备份和同轮 plugin-backup；方法见 [部署验收](validation.md)。
