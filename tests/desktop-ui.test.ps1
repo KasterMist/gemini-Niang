@@ -75,6 +75,9 @@ try {
   $TestMode=$false;$rejected=$false
   try{Set-GeminiSystemRhythm $true -Synthetic}catch{$rejected=$true}finally{$TestMode=$true}
   Assert-Ui $rejected 'synthetic audio forbidden outside test mode'
+  $rejected=$false
+  try{Set-GeminiSystemRhythm $true}catch{$rejected=$true}
+  Assert-Ui ($rejected-and !(Test-GeminiSystemRhythm)) 'test mode rejects real system capture before initialization'
   Set-GeminiSystemRhythm $true -Synthetic
   Assert-Ui (Test-GeminiSystemRhythm) 'ported physics visual starts with synthetic input'
   $capture=$script:systemRhythm.GetType().GetField('capture',[Reflection.BindingFlags]'NonPublic,Instance').GetValue($script:systemRhythm)

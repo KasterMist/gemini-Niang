@@ -83,7 +83,22 @@ $script:avatar.Add_MouseLeftButtonDown({param($sender,$event)
     Set-GeminiBubble (-not ($script:bubble.Visibility-eq 'Visible'));if($script:bubble.Visibility-eq 'Visible'){$script:bubbleMode='quota';Start-Refresh};Save-Preferences
   }
 })
-$script:avatar.Add_MouseLeftButtonUp({param($sender,$event)if((Test-GeminiSystemRhythm)-and $script:systemRhythm.Motion.Held){$script:systemRhythm.EndHold();$script:avatar.ReleaseMouseCapture();Play-WidgetReleaseSound;$event.Handled=$true}})
+$script:avatar.Add_MouseLeftButtonUp({param($sender,$event)
+  if((Test-GeminiSystemRhythm)-and $script:systemRhythm.Motion.Held){
+    $motion=$script:systemRhythm.Motion
+    $hadCapture=$script:avatar.IsMouseCaptured
+    $script:systemRhythm.EndHold();$script:avatar.ReleaseMouseCapture();Play-WidgetReleaseSound;$event.Handled=$true
+    if($TestMode-and $script:rhythmSynthetic){
+      # Only WPF releases from the preview are recorded; never log cursor coordinates.
+      try{Write-Json (Join-Path $script:stateDir 'preview-release.json') @{
+        at=[DateTime]::UtcNow.ToString('o');hadMouseCapture=$hadCapture;released=(!$motion.Held);
+        horizontalSpeedDip=[Math]::Round($motion.Vx/[Math]::Max(.1,$motion.Dpi),2);
+        verticalSpeedDip=[Math]::Round($motion.Vy/[Math]::Max(.1,$motion.Dpi),2);
+        capturesSystemAudio=$script:systemRhythm.CapturesSystemAudio
+      }}catch{[IO.File]::WriteAllText((Join-Path $script:stateDir 'widget-error.txt'),$_.Exception.ToString())}
+    }
+  }
+})
 $script:avatar.Add_LostMouseCapture({if((Test-GeminiSystemRhythm)-and $script:systemRhythm.Motion.Held){$script:systemRhythm.EndHold()}})
 $script:window.Add_DpiChanged({$script:desktopRestored=$false})
 $script:window.Add_KeyDown({param($sender,$event)if($event.Key-eq [Windows.Input.Key]::Escape-and (Test-GeminiSystemRhythm)){Stop-GeminiSystemRhythm;$event.Handled=$true}})

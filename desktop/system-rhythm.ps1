@@ -14,6 +14,7 @@ function Stop-GeminiSystemRhythm {
 }
 function Set-GeminiSystemRhythm([bool]$Enabled,[switch]$Synthetic) {
   if(!$Enabled){Stop-GeminiSystemRhythm;return}
+  if($TestMode-and !$Synthetic){throw 'Real audio capture is disabled in test mode.'}
   if(Test-GeminiSystemRhythm){return}
   if($Synthetic-and !$TestMode){throw '合成节拍仅限验收模式。'}
   if(!$script:window.IsVisible-or $script:window.WindowState-eq [Windows.WindowState]::Minimized-or $script:prefs.paused){throw '请先显示挂件并取消暂停动画。'}
@@ -45,6 +46,7 @@ function Get-GeminiRhythmDiagnostics {
 }
 function Invoke-GeminiSystemRhythm {
   if(Test-GeminiSystemRhythm){Stop-GeminiSystemRhythm;return}
+  if($TestMode){return}
   $answer=[Windows.MessageBox]::Show($script:window,'将监听默认输出设备上的系统播放音频（不含麦克风），用于实时节奏检测。原始音频不保存、不上传。隐藏挂件或退出会停止监听，恢复窗口不会自动开启。是否现在开启？','Gemini 娘 · 系统音频监听',[Windows.MessageBoxButton]::YesNo,[Windows.MessageBoxImage]::Question)
   if($answer-eq [Windows.MessageBoxResult]::Yes){try{Set-GeminiSystemRhythm $true}catch{$script:rhythmError='系统律动无法启动，请检查输出设备。';Stop-GeminiSystemRhythm}}
 }
