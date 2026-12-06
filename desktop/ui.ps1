@@ -6,6 +6,26 @@
 . (Join-Path $PSScriptRoot 'placement.ps1')
 . (Join-Path $PSScriptRoot 'media.ps1')
 function Save-Preferences {Write-Json (Join-Path $script:stateDir 'preferences.json') $script:prefs}
+function Set-GeminiPressFeedback([bool]$Down,[switch]$Reset) {
+  if(!$script:pressScale){return}
+  $axes=@([Windows.Media.ScaleTransform]::ScaleXProperty,[Windows.Media.ScaleTransform]::ScaleYProperty)
+  $scale=$script:pressScale
+  foreach($axis in $axes){
+    $from=[double]$scale.GetValue($axis)
+    $scale.BeginAnimation($axis,$null)
+    if($Reset-or $script:prefs.paused){$scale.SetValue($axis,[double]1);continue}
+    if($Down){
+      # Match GPT-Niang's press shape; apply immediately so a short click is visible.
+      $value=if($axis-eq $axes[0]){1.05}else{.88}
+      $scale.SetValue($axis,[double]$value);continue
+    }
+    $scale.SetValue($axis,[double]1)
+    $animation=[Windows.Media.Animation.DoubleAnimation]::new($from,1,[Windows.Duration]::new([TimeSpan]::FromMilliseconds(220)))
+    $animation.EasingFunction=[Windows.Media.Animation.CubicEase]::new()
+    $animation.EasingFunction.EasingMode='EaseOut';$animation.FillBehavior='Stop'
+    $scale.BeginAnimation($axis,$animation)
+  }
+}
 function Set-GeminiBubble([bool]$visible,[switch]$Transient) {
   foreach($name in @('Bubble','Tail','TailNear')){$script:ui[$name].Visibility=if($visible){'Visible'}else{'Hidden'}}
   if(!$Transient){$script:prefs.collapsed=!$visible;$script:noticeUntil=[DateTime]::MinValue;$script:noticeRestorePending=$false;$script:autoQuoteUntil=0}
@@ -47,7 +67,9 @@ function Initialize-GeminiUi {
   $script:avatar.ToolTip='单击查看额度；拖动移动；右键打开设置'
   $script:avatar.RenderTransformOrigin=[Windows.Point]::new(.5,.9)
   $script:transforms=[Windows.Media.TransformGroup]::new();$script:scale=[Windows.Media.ScaleTransform]::new();$script:rotate=[Windows.Media.RotateTransform]::new();$script:translate=[Windows.Media.TranslateTransform]::new()
-  $script:transforms.Children.Add($script:scale);$script:transforms.Children.Add($script:rotate);$script:transforms.Children.Add($script:translate);$script:avatar.RenderTransform=$script:transforms
+  $script:pressScale=[Windows.Media.ScaleTransform]::new()
+  $script:transforms.Children.Add($script:pressScale);$script:transforms.Children.Add($script:scale);$script:transforms.Children.Add($script:rotate);$script:transforms.Children.Add($script:translate);$script:avatar.RenderTransform=$script:transforms
+  $script:window.Add_IsVisibleChanged({if(!$script:window.IsVisible){Set-GeminiPressFeedback $false -Reset}})
   Set-GeminiSize;Set-GeminiBubble (!$script:prefs.collapsed)
   $script:menuResources=[Windows.Markup.XamlReader]::Parse([IO.File]::ReadAllText((Join-Path $PSScriptRoot 'menu-resources.xaml')))
   $script:menu=[Windows.Controls.ContextMenu]::new();$script:menu.Width=328;$script:menu.FontFamily='Microsoft YaHei UI'
@@ -71,7 +93,7 @@ function Initialize-GeminiUi {
   $appearance=Add-GeminiItem $script:menu '外观设置' $null
   foreach($size in @(180,240,300)){$label=switch($size){180{'小 · 75%'}240{'标准 · 100%'}300{'大 · 125%'}};$item=Add-GeminiItem $appearance $label {$script:prefs.size=[int]$this.Uid;Set-GeminiSize;Save-Preferences};$item.Uid=[string]$size;$item.IsCheckable=$true}
   $script:sizeMenu=$appearance
-  $script:pauseItem=Add-GeminiItem $appearance '暂停动画' {$script:prefs.paused=$this.IsChecked;Save-Preferences};$script:pauseItem.IsCheckable=$true
+  $script:pauseItem=Add-GeminiItem $appearance '暂停动画' {$script:prefs.paused=$this.IsChecked;if($script:prefs.paused){Set-GeminiPressFeedback $false -Reset};Save-Preferences};$script:pauseItem.IsCheckable=$true
   $script:soundMenu=Add-GeminiItem $script:menu '声音与点击' $null
   $script:soundItem=Add-GeminiItem $script:soundMenu '点击音效（默认关闭）' {Set-GeminiSound $this.IsChecked};$script:soundItem.IsCheckable=$true
   $script:soundStatus=Add-GeminiItem $script:soundMenu '点击音效已关闭' $null;$script:soundStatus.IsEnabled=$false

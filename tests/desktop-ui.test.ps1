@@ -25,6 +25,27 @@ $image=[Windows.Media.Imaging.BitmapImage]::new([Uri](Join-Path $script:root 'as
 $usage=@{ok=$true;observedAt=[DateTime]::UtcNow.ToString('o');source='ui-test';groups=@(@{name='Gemini Models · 测试';buckets=@(@{window='5h';remaining=100;resetsAt=$null},@{window='weekly';remaining=69;resetsAt='2026-11-30T02:20:00Z'})},@{name='Claude and GPT · 测试';buckets=@(@{window='weekly';remaining=0;resetsAt=$null})})}
 $script:window.Show()
 try {
+  $baseScale=$script:scale
+  $baseScale.ScaleY=.97
+  Set-GeminiPressFeedback $true
+  Assert-Ui ($script:pressScale.ScaleX-eq 1.05 -and $script:pressScale.ScaleY-eq .88) 'avatar squash matches GPT-Niang press shape'
+  Assert-Ui ($baseScale.ScaleY-eq .97 -and $script:avatar.RenderTransform.Children[0]-eq $script:pressScale -and $script:bubble.RenderTransform-ne $script:pressScale) 'press transform composes with pose and does not transform bubble'
+  Set-GeminiPressFeedback $false
+  Assert-Ui ($script:pressScale.HasAnimatedProperties) 'release uses WPF easing animation'
+  Set-GeminiPressFeedback $true
+  Assert-Ui (!$script:pressScale.HasAnimatedProperties -and $script:pressScale.ScaleY-eq .88) 'rapid repeat replaces previous rebound'
+  Set-GeminiPressFeedback $false
+  $frame=[Windows.Threading.DispatcherFrame]::new()
+  $settle=[Windows.Threading.DispatcherTimer]::new();$settle.Interval=[TimeSpan]::FromMilliseconds(350)
+  $settle.Add_Tick({$settle.Stop();$frame.Continue=$false})
+  $settle.Start();[Windows.Threading.Dispatcher]::PushFrame($frame)
+  Assert-Ui ($script:pressScale.ScaleX-eq 1 -and $script:pressScale.ScaleY-eq 1) 'rebound settles exactly to neutral'
+  Set-GeminiPressFeedback $true;$script:window.Hide()
+  Assert-Ui ($script:pressScale.ScaleX-eq 1 -and $script:pressScale.ScaleY-eq 1) 'hidden window resets press feedback'
+  $script:window.Show()
+  $script:prefs.paused=$true;Set-GeminiPressFeedback $true
+  Assert-Ui ($script:pressScale.ScaleX-eq 1 -and $script:pressScale.ScaleY-eq 1) 'pause disables normal click motion'
+  $script:prefs.paused=$false;$baseScale.ScaleY=1
   Write-Json (Join-Path $StateDir 'usage.json') $usage;Update-Status;Sync-GeminiMenu
   Assert-Ui ($script:ui.ShortLeft.Text-eq '100%') '5h percentage'
   Assert-Ui ($script:ui.Header.Text-eq 'Gemini 剩余额度') 'selected model group visible in header'

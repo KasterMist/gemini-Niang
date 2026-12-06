@@ -76,7 +76,12 @@ $script:avatar.Add_MouseLeftButtonDown({param($sender,$event)
   if(Test-GeminiSystemRhythm){$p=[GeminiNiangNative]::Cursor();$null=$script:avatar.CaptureMouse();$script:systemRhythm.BeginHold($p.X,$p.Y);$event.Handled=$true;return}
   $before=[GeminiNiangNative]::Frame($script:owner.Handle.ToInt64())
   $script:dragging=$true
-  try{$script:window.DragMove()}finally{$script:dragging=$false;Play-WidgetReleaseSound}
+  Set-GeminiPressFeedback $true
+  try{$script:window.DragMove()}finally{
+    $script:dragging=$false
+    Set-GeminiPressFeedback $false -Reset:(!$script:window.IsVisible)
+    Play-WidgetReleaseSound
+  }
   $after=[GeminiNiangNative]::Frame($script:owner.Handle.ToInt64())
   $hostFrame=if($script:prefs.followHost-and $script:hostHandle){[GeminiNiangNative]::Frame($script:hostHandle)}else{$null}
   if(!(Save-GeminiPosition $before $after $hostFrame)){
